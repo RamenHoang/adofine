@@ -687,11 +687,19 @@ const AuthenticatedAdminApp = ({ user, logout }) => {
         else if (activeTab === 'jewelry-categories') endpoint = '/api/jewelry-categories';
         else if (activeTab === 'hero-slides') endpoint = '/api/hero-slides';
         else if (activeTab === 'menu') endpoint = '/api/navbar-items';
+        else if (activeTab === 'blogs') endpoint = '/api/posts';
+        else if (activeTab === 'collections') endpoint = '/api/collections';
         else if (activeTab === 'pages') endpoint = '/api/pages';
         else if (activeTab === 'contacts') endpoint = '/api/contact-requests';
+        if (!endpoint) return;
 
         try {
-            await fetch(`${API_URL}${endpoint}/${id}`, { method: 'DELETE', credentials: 'include' });
+            const res = await fetch(`${API_URL}${endpoint}/${id}`, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok) {
+                toast.error('Xóa không thành công!');
+                return;
+            }
+            toast.success('Đã xóa!');
             loadDataForTab();
         } catch (error) {
             console.error('Error deleting:', error);
