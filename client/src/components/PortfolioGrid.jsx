@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from './Button';
+import { cloudinaryThumb } from '../utils/cloudinary';
 
 const PortfolioGrid = ({
   items = [],
@@ -41,7 +42,7 @@ const PortfolioGrid = ({
       if (!item.image) return resolve();
       const img = new Image();
       img.onload = img.onerror = resolve;
-      img.src = item.image;
+      img.src = cloudinaryThumb(item.image);
     })));
     const timeout = new Promise(resolve => setTimeout(resolve, 2000));
     Promise.race([preload, timeout]).then(() => {
@@ -50,38 +51,20 @@ const PortfolioGrid = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey, activeFilter, loading]);
 
-  // Animate the grid height from the old tab's height to the new one's
+  // Smooth height: the wrapper always has an explicit height that follows the grid's real
+  // height (tab swap, images loading, infinite scroll), and CSS animates every change.
   const wrapRef = useRef(null);
-  const lastHeight = useRef(0);
-  const lastFilter = useRef(shown.filter);
+  const gridRef = useRef(null);
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
-    if (!wrap || lastFilter.current === shown.filter) return;
-    lastFilter.current = shown.filter;
-    const from = lastHeight.current;
-    const to = wrap.scrollHeight;
-    if (!from || from === to) return;
-    wrap.style.height = `${from}px`;
-    wrap.style.overflow = 'hidden';
-    void wrap.offsetHeight; // force reflow so the transition starts from `from`
-    wrap.style.height = `${to}px`;
-    let fallback;
-    const done = (e) => {
-      if (e && (e.target !== wrap || e.propertyName !== 'height')) return;
-      clearTimeout(fallback);
-      wrap.removeEventListener('transitionend', done);
-      wrap.style.height = '';
-      wrap.style.overflow = '';
-      lastHeight.current = wrap.offsetHeight;
-    };
-    wrap.addEventListener('transitionend', done);
-    fallback = setTimeout(done, 700);
-  }, [shown.filter]);
-  useEffect(() => {
-    // Remember the settled height for the next tab switch
-    const wrap = wrapRef.current;
-    if (wrap && !wrap.style.height) lastHeight.current = wrap.offsetHeight;
-  });
+    const grid = gridRef.current;
+    if (!wrap || !grid) return;
+    const sync = () => { wrap.style.height = `${grid.offsetHeight}px`; };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
 
   // Infinite scroll: call onLoadMore when the sentinel below the grid comes into view
   const sentinelRef = useRef(null);
@@ -135,7 +118,7 @@ const PortfolioGrid = ({
 
         {/* Gallery Grid */}
         <div className="grid-wrap" ref={wrapRef}>
-        <div className="grid">
+        <div className="grid" ref={gridRef}>
           {columnsToDisplay.map((column, colIndex) => (
             <div key={colIndex} className="column" style={{ '--col-width': `${columnWidth}%` }}>
               {column.map((item, rowIndex) => (
@@ -147,7 +130,7 @@ const PortfolioGrid = ({
                   <Link to={`${item._linkBasePath || linkBasePath}/${item.id}`} className="frame-link">
                     <div className="frame">
                       <img
-                        src={item.image}
+                        src={cloudinaryThumb(item.image)}
                         alt={item.title}
                         onLoad={e => e.currentTarget.classList.add('loaded')}
                         onError={e => e.currentTarget.classList.add('loaded')}
@@ -235,8 +218,15 @@ const PortfolioGrid = ({
           opacity: 0.9;
         }
 
+        /* overflow is clipped so content never spills while the height animates;
+           the negative margin + matching padding leaves room for shadows and hover lift */
         .grid-wrap {
           transition: height 0.45s ease;
+          overflow: hidden;
+          margin: -20px;
+        }
+        .grid-wrap > .grid {
+          padding: 20px;
         }
         .grid {
           display: flex;
