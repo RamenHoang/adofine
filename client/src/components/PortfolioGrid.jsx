@@ -60,7 +60,7 @@ const PortfolioGrid = ({
           {columnsToDisplay.map((column, colIndex) => (
             <div key={colIndex} className="column" style={{ '--col-width': `${columnWidth}%` }}>
               {column.map(item => (
-                <div key={item.id} className="grid-item">
+                <div key={`${item._linkBasePath || linkBasePath}-${item.id}`} className="grid-item">
                   <Link to={`${item._linkBasePath || linkBasePath}/${item.id}`} className="frame-link">
                     <div className="frame">
                       <img src={item.image} alt={item.title} />

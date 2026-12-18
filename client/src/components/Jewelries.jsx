@@ -11,6 +11,7 @@ const Frames = ({ isHome = false }) => {
   const [config, setConfig] = useState({});
   const [categories, setCategories] = useState([]);
   const [relatedGemstones, setRelatedGemstones] = useState([]);
+  const [mixedAll, setMixedAll] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -33,12 +34,20 @@ const Frames = ({ isHome = false }) => {
         const settingsRes = await fetch(`${API_URL}/api/settings`);
         const settingsData = await settingsRes.json();
         setConfig(settingsData);
+
+        // Home "ALL" tab: random mix of gemstones + jewelry, picked by the server
+        if (isHome) {
+          const limit = parseInt(settingsData.JEWELRY_HOME_MAX_ITEMS) || 0;
+          const mixedRes = await fetch(`${API_URL}/api/home/mixed?limit=${limit}`);
+          const mixedData = await mixedRes.json();
+          setMixedAll(mixedData.map(item => ({ ...item, _linkBasePath: item.type === 'jewelry' ? '/jewelry' : '/portfolio' })));
+        }
       } catch (error) {
         console.error('Error fetching jewelry:', error);
       }
     };
     fetchData();
-  }, []);
+  }, [isHome]);
 
   useEffect(() => {
     const filterParam = searchParams.get('filter');
@@ -72,7 +81,7 @@ const Frames = ({ isHome = false }) => {
   const sectionBg = config.JEWELRY_SECTION_BG || 'https://placehold.co/1920x1080/111/FFF?text=Jewelry+BG';
   const numColumns = parseInt(config.JEWELRY_GRID_COLUMNS) || 4;
 
-  const allFrames = [...visibleFrames, ...relatedGemstones];
+  const allFrames = isHome && activeFilter === 'ALL' ? mixedAll : [...visibleFrames, ...relatedGemstones];
   const homeMaxItems = parseInt(config.JEWELRY_HOME_MAX_ITEMS) || 0;
   const displayedFrames = isHome && homeMaxItems > 0 ? allFrames.slice(0, homeMaxItems) : allFrames;
 

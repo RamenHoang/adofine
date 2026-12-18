@@ -718,6 +718,32 @@ app.get('/api/jewelry/by-gemstone-category/:categoryId', async (req, res) => {
 });
 
 // --- LEGACY/CATEGORY ROUTES ---
+// Home page "ALL" tab: gemstones + jewelry mixed, random order, optional limit (0/absent = all)
+app.get('/api/home/mixed', async (req, res) => {
+    try {
+        const limit = parseInt(req.query.limit) || 0;
+        let sql = `
+            SELECT g.id, g.title, g.image, g.price, c.name AS category_name, 'gemstone' AS type
+            FROM gemstones g
+            LEFT JOIN gemstone_categories c ON g.gemstone_category_id = c.id
+            UNION ALL
+            SELECT j.id, j.title, j.image, j.price, c.name AS category_name, 'jewelry' AS type
+            FROM jewelry_items j
+            LEFT JOIN jewelry_categories c ON j.jewelry_category_id = c.id
+            ORDER BY RAND()`;
+        const params = [];
+        if (limit > 0) {
+            sql += ' LIMIT ?';
+            params.push(limit);
+        }
+        const [rows] = await db.query(sql, params);
+        res.json(rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Database error' });
+    }
+});
+
 app.get('/api/jewelry', async (req, res) => {
     try {
         const [rows] = await db.query(`

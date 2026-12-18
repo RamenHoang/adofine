@@ -12,6 +12,7 @@ const Portfolio = ({ isHome = false }) => {
     const [config, setConfig] = useState({});
     const [categories, setCategories] = useState([]);
     const [relatedJewelry, setRelatedJewelry] = useState([]);
+    const [mixedAll, setMixedAll] = useState([]);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -30,12 +31,20 @@ const Portfolio = ({ isHome = false }) => {
                 const settingsRes = await fetch(`${API_URL}/api/settings`);
                 const settingsData = await settingsRes.json();
                 setConfig(settingsData);
+
+                // Home "ALL" tab: random mix of gemstones + jewelry, picked by the server
+                if (isHome) {
+                    const limit = parseInt(settingsData.GEM_HOME_MAX_ITEMS) || 0;
+                    const mixedRes = await fetch(`${API_URL}/api/home/mixed?limit=${limit}`);
+                    const mixedData = await mixedRes.json();
+                    setMixedAll(mixedData.map(item => ({ ...item, _linkBasePath: item.type === 'jewelry' ? '/jewelry' : '/portfolio' })));
+                }
             } catch (error) {
                 console.error('Error fetching data:', error);
             }
         };
         fetchData();
-    }, []);
+    }, [isHome]);
 
     useEffect(() => {
         const filterParam = searchParams.get('filter');
@@ -76,7 +85,7 @@ const Portfolio = ({ isHome = false }) => {
 
     const filters = ['ALL', ...categories.map(cat => cat.name)];
 
-    const allItems = [...filteredItems, ...relatedJewelry];
+    const allItems = isHome && filter === 'ALL' ? mixedAll : [...filteredItems, ...relatedJewelry];
     const homeMaxItems = parseInt(config.GEM_HOME_MAX_ITEMS) || 0;
     const displayedItems = isHome && homeMaxItems > 0 ? allItems.slice(0, homeMaxItems) : allItems;
 
