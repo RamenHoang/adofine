@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
 import PortfolioGrid from './PortfolioGrid';
+import useMixedItems from '../hooks/useMixedItems';
+
+const PAGE_SIZE = 9;
 
 const Portfolio = ({ isHome = false }) => {
     const { t } = useTranslation();
@@ -12,7 +15,7 @@ const Portfolio = ({ isHome = false }) => {
     const [config, setConfig] = useState({});
     const [categories, setCategories] = useState([]);
     const [relatedJewelry, setRelatedJewelry] = useState([]);
-    const [mixedAll, setMixedAll] = useState([]);
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -31,20 +34,12 @@ const Portfolio = ({ isHome = false }) => {
                 const settingsRes = await fetch(`${API_URL}/api/settings`);
                 const settingsData = await settingsRes.json();
                 setConfig(settingsData);
-
-                // Home "ALL" tab: random mix of gemstones + jewelry, picked by the server
-                if (isHome) {
-                    const limit = parseInt(settingsData.GEM_HOME_MAX_ITEMS) || 0;
-                    const mixedRes = await fetch(`${API_URL}/api/home/mixed?limit=${limit}`);
-                    const mixedData = await mixedRes.json();
-                    setMixedAll(mixedData.map(item => ({ ...item, _linkBasePath: item.type === 'jewelry' ? '/jewelry' : '/portfolio' })));
-                }
             } catch (error) {
                 console.error('Error fetching data:', error);
             }
         };
         fetchData();
-    }, [isHome]);
+    }, []);
 
     useEffect(() => {
         const filterParam = searchParams.get('filter');
@@ -85,9 +80,34 @@ const Portfolio = ({ isHome = false }) => {
 
     const filters = ['ALL', ...categories.map(cat => cat.name)];
 
-    const allItems = isHome && filter === 'ALL' ? mixedAll : [...filteredItems, ...relatedJewelry];
     const homeMaxItems = parseInt(config.GEM_HOME_MAX_ITEMS) || 0;
-    const displayedItems = isHome && homeMaxItems > 0 ? allItems.slice(0, homeMaxItems) : allItems;
+
+    // ALL tab: random mix of gemstones + jewelry from the server
+    // (home: up to homeMaxItems; own page: PAGE_SIZE per scroll)
+    const mixed = useMixedItems({
+        ready: !isHome || Object.keys(config).length > 0,
+        limit: homeMaxItems,
+        paginated: !isHome,
+        pageSize: PAGE_SIZE
+    });
+
+    // Category tabs on the own page: reveal PAGE_SIZE more per scroll
+    useEffect(() => { setVisibleCount(PAGE_SIZE); }, [filter]);
+    const showMore = useCallback(() => setVisibleCount(c => c + PAGE_SIZE), []);
+
+    const categoryItems = [...filteredItems, ...relatedJewelry];
+    let displayedItems, hasMore = false, onLoadMore;
+    if (filter === 'ALL') {
+        displayedItems = mixed.items;
+        hasMore = mixed.hasMore;
+        onLoadMore = mixed.loadMore;
+    } else if (isHome) {
+        displayedItems = homeMaxItems > 0 ? categoryItems.slice(0, homeMaxItems) : categoryItems;
+    } else {
+        displayedItems = categoryItems.slice(0, visibleCount);
+        hasMore = visibleCount < categoryItems.length;
+        onLoadMore = showMore;
+    }
 
     return (
         <PortfolioGrid
@@ -101,6 +121,8 @@ const Portfolio = ({ isHome = false }) => {
             categoryLabel={t('gemstones.title').toUpperCase()}
             linkBasePath="/portfolio"
             numColumns={numColumns}
+            hasMore={hasMore}
+            onLoadMore={onLoadMore}
         />
     );
 };

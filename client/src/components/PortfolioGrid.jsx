@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Button from './Button';
 
@@ -14,8 +14,22 @@ const PortfolioGrid = ({
   linkBasePath = '/portfolio',
   numColumns = 4,
   showFilters = true,
-  sectionPadding = '80px 0'
+  sectionPadding = '80px 0',
+  hasMore = false,
+  onLoadMore
 }) => {
+
+  // Infinite scroll: call onLoadMore when the sentinel below the grid comes into view
+  const sentinelRef = useRef(null);
+  useEffect(() => {
+    if (!hasMore || !onLoadMore || !sentinelRef.current) return;
+    const observer = new IntersectionObserver(
+      entries => { if (entries[0].isIntersecting) onLoadMore(); },
+      { rootMargin: '300px' }
+    );
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, onLoadMore, items.length]);
 
   // Distribute items into columns vertically
   const distributeIntoColumns = (items, numColumns) => {
@@ -84,6 +98,7 @@ const PortfolioGrid = ({
             </div>
           ))}
         </div>
+        {hasMore && <div ref={sentinelRef} style={{ height: 1 }} />}
 
       </div>
       <style>{`

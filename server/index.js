@@ -718,10 +718,13 @@ app.get('/api/jewelry/by-gemstone-category/:categoryId', async (req, res) => {
 });
 
 // --- LEGACY/CATEGORY ROUTES ---
-// Home page "ALL" tab: gemstones + jewelry mixed, random order, optional limit (0/absent = all)
+// "ALL" tab (home + /gemstones + /jewelries): gemstones + jewelry mixed in random order.
+// limit: 0/absent = all. offset + seed: paging; the same seed gives the same order across pages.
 app.get('/api/home/mixed', async (req, res) => {
     try {
         const limit = parseInt(req.query.limit) || 0;
+        const offset = parseInt(req.query.offset) || 0;
+        const seed = parseInt(req.query.seed);
         let sql = `
             SELECT g.id, g.title, g.image, g.price, c.name AS category_name, 'gemstone' AS type
             FROM gemstones g
@@ -730,11 +733,11 @@ app.get('/api/home/mixed', async (req, res) => {
             SELECT j.id, j.title, j.image, j.price, c.name AS category_name, 'jewelry' AS type
             FROM jewelry_items j
             LEFT JOIN jewelry_categories c ON j.jewelry_category_id = c.id
-            ORDER BY RAND()`;
-        const params = [];
+            ORDER BY ${Number.isNaN(seed) ? 'RAND()' : 'RAND(?), type, id'}`;
+        const params = Number.isNaN(seed) ? [] : [seed];
         if (limit > 0) {
-            sql += ' LIMIT ?';
-            params.push(limit);
+            sql += ' LIMIT ? OFFSET ?';
+            params.push(limit, offset);
         }
         const [rows] = await db.query(sql, params);
         res.json(rows);

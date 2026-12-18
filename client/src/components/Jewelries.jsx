@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { API_URL } from '../config';
 import PortfolioGrid from './PortfolioGrid';
+import useMixedItems from '../hooks/useMixedItems';
+
+const PAGE_SIZE = 9;
 
 const Frames = ({ isHome = false }) => {
   const [searchParams] = useSearchParams();
@@ -11,7 +14,7 @@ const Frames = ({ isHome = false }) => {
   const [config, setConfig] = useState({});
   const [categories, setCategories] = useState([]);
   const [relatedGemstones, setRelatedGemstones] = useState([]);
-  const [mixedAll, setMixedAll] = useState([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -34,20 +37,12 @@ const Frames = ({ isHome = false }) => {
         const settingsRes = await fetch(`${API_URL}/api/settings`);
         const settingsData = await settingsRes.json();
         setConfig(settingsData);
-
-        // Home "ALL" tab: random mix of gemstones + jewelry, picked by the server
-        if (isHome) {
-          const limit = parseInt(settingsData.JEWELRY_HOME_MAX_ITEMS) || 0;
-          const mixedRes = await fetch(`${API_URL}/api/home/mixed?limit=${limit}`);
-          const mixedData = await mixedRes.json();
-          setMixedAll(mixedData.map(item => ({ ...item, _linkBasePath: item.type === 'jewelry' ? '/jewelry' : '/portfolio' })));
-        }
       } catch (error) {
         console.error('Error fetching jewelry:', error);
       }
     };
     fetchData();
-  }, [isHome]);
+  }, []);
 
   useEffect(() => {
     const filterParam = searchParams.get('filter');
@@ -81,9 +76,34 @@ const Frames = ({ isHome = false }) => {
   const sectionBg = config.JEWELRY_SECTION_BG || 'https://placehold.co/1920x1080/111/FFF?text=Jewelry+BG';
   const numColumns = parseInt(config.JEWELRY_GRID_COLUMNS) || 4;
 
-  const allFrames = isHome && activeFilter === 'ALL' ? mixedAll : [...visibleFrames, ...relatedGemstones];
   const homeMaxItems = parseInt(config.JEWELRY_HOME_MAX_ITEMS) || 0;
-  const displayedFrames = isHome && homeMaxItems > 0 ? allFrames.slice(0, homeMaxItems) : allFrames;
+
+  // ALL tab: random mix of jewelry + gemstones from the server
+  // (home: up to homeMaxItems; own page: PAGE_SIZE per scroll)
+  const mixed = useMixedItems({
+    ready: !isHome || Object.keys(config).length > 0,
+    limit: homeMaxItems,
+    paginated: !isHome,
+    pageSize: PAGE_SIZE
+  });
+
+  // Category tabs on the own page: reveal PAGE_SIZE more per scroll
+  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [activeFilter]);
+  const showMore = useCallback(() => setVisibleCount(c => c + PAGE_SIZE), []);
+
+  const categoryFrames = [...visibleFrames, ...relatedGemstones];
+  let displayedFrames, hasMore = false, onLoadMore;
+  if (activeFilter === 'ALL') {
+    displayedFrames = mixed.items;
+    hasMore = mixed.hasMore;
+    onLoadMore = mixed.loadMore;
+  } else if (isHome) {
+    displayedFrames = homeMaxItems > 0 ? categoryFrames.slice(0, homeMaxItems) : categoryFrames;
+  } else {
+    displayedFrames = categoryFrames.slice(0, visibleCount);
+    hasMore = visibleCount < categoryFrames.length;
+    onLoadMore = showMore;
+  }
 
   return (
     <PortfolioGrid
@@ -97,6 +117,8 @@ const Frames = ({ isHome = false }) => {
       categoryLabel="TRANG SỨC"
       linkBasePath="/jewelry"
       numColumns={numColumns}
+      hasMore={hasMore}
+      onLoadMore={onLoadMore}
     />
   );
 };
