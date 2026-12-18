@@ -24,9 +24,9 @@ function MainLayout() {
     <>
       <Navbar />
       <Hero />
-      <Gemstones />
-      <BlogSection />
       <Jewelries />
+      <BlogSection />
+      <Gemstones />
       {/* <About /> */}
       <Footer />
     </>
