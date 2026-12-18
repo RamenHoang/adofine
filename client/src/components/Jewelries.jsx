@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { API_URL } from '../config';
 import PortfolioGrid from './PortfolioGrid';
 
-const Frames = () => {
+const Frames = ({ isHome = false }) => {
   const [searchParams] = useSearchParams();
   const [activeFilter, setActiveFilter] = useState(searchParams.get('filter') || 'ALL');
   const [frames, setFrames] = useState([]);
@@ -72,7 +72,9 @@ const Frames = () => {
   const sectionBg = config.JEWELRY_SECTION_BG || 'https://placehold.co/1920x1080/111/FFF?text=Jewelry+BG';
   const numColumns = parseInt(config.JEWELRY_GRID_COLUMNS) || 4;
 
-  const displayedFrames = [...visibleFrames, ...relatedGemstones];
+  const allFrames = [...visibleFrames, ...relatedGemstones];
+  const homeMaxItems = parseInt(config.JEWELRY_HOME_MAX_ITEMS) || 0;
+  const displayedFrames = isHome && homeMaxItems > 0 ? allFrames.slice(0, homeMaxItems) : allFrames;
 
   return (
     <PortfolioGrid

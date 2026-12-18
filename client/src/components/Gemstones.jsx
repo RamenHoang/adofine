@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
 import PortfolioGrid from './PortfolioGrid';
 
-const Portfolio = () => {
+const Portfolio = ({ isHome = false }) => {
     const { t } = useTranslation();
     const [searchParams] = useSearchParams();
     const [filter, setFilter] = useState(searchParams.get('filter') || 'ALL');
@@ -76,7 +76,9 @@ const Portfolio = () => {
 
     const filters = ['ALL', ...categories.map(cat => cat.name)];
 
-    const displayedItems = [...filteredItems, ...relatedJewelry];
+    const allItems = [...filteredItems, ...relatedJewelry];
+    const homeMaxItems = parseInt(config.GEM_HOME_MAX_ITEMS) || 0;
+    const displayedItems = isHome && homeMaxItems > 0 ? allItems.slice(0, homeMaxItems) : allItems;
 
     return (
         <PortfolioGrid

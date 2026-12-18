@@ -2356,6 +2356,16 @@ const SectionConfigDialog = ({ open, onClose, settings, onSave, onChange }) => {
                         inputProps={{ min: 1, max: 6, step: 1 }}
                         helperText="Số cột hiển thị đá quý trên website (1-6, mặc định: 4)"
                     />
+                    <TextField
+                        label="Số sản phẩm tối đa ở trang chủ (mỗi tab)"
+                        name="GEM_HOME_MAX_ITEMS"
+                        value={settings.GEM_HOME_MAX_ITEMS || ''}
+                        onChange={onChange}
+                        fullWidth
+                        type="number"
+                        inputProps={{ min: 0, step: 1 }}
+                        helperText="Giới hạn số đá quý hiển thị ở mỗi tab của section trên trang chủ. Nhập 0 = hiển thị tất cả. Trang riêng không bị giới hạn."
+                    />
                 </Stack>
             </DialogContent>
             <DialogActions>
@@ -2402,6 +2412,16 @@ const JewelrySectionConfigDialog = ({ open, onClose, settings, onSave, onChange 
                         type="number"
                         inputProps={{ min: 1, max: 6, step: 1 }}
                         helperText="Số cột hiển thị trang sức trên website (1-6, mặc định: 4)"
+                    />
+                    <TextField
+                        label="Số sản phẩm tối đa ở trang chủ (mỗi tab)"
+                        name="JEWELRY_HOME_MAX_ITEMS"
+                        value={settings.JEWELRY_HOME_MAX_ITEMS || ''}
+                        onChange={onChange}
+                        fullWidth
+                        type="number"
+                        inputProps={{ min: 0, step: 1 }}
+                        helperText="Giới hạn số trang sức hiển thị ở mỗi tab của section trên trang chủ. Nhập 0 = hiển thị tất cả. Trang riêng không bị giới hạn."
                     />
                 </Stack>
             </DialogContent>
