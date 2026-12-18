@@ -14,7 +14,8 @@ const Portfolio = ({ isHome = false }) => {
     const [items, setItems] = useState([]);
     const [config, setConfig] = useState({});
     const [categories, setCategories] = useState([]);
-    const [relatedJewelry, setRelatedJewelry] = useState([]);
+    // Related jewelry, tagged with the filter it belongs to so a stale result is never shown
+    const [related, setRelated] = useState({ filter: 'ALL', items: [] });
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
     useEffect(() => {
@@ -51,17 +52,28 @@ const Portfolio = ({ isHome = false }) => {
     }, [searchParams]);
 
     useEffect(() => {
-        if (filter === 'ALL' || categories.length === 0) {
-            setRelatedJewelry([]);
+        if (filter === 'ALL' || categories.length === 0) return;
+        const category = categories.find(cat => cat.name === filter);
+        if (!category) {
+            setRelated({ filter, items: [] });
             return;
         }
-        const category = categories.find(cat => cat.name === filter);
-        if (!category) return;
+        let cancelled = false;
         fetch(`${API_URL}/api/jewelry/by-gemstone-category/${category.id}`)
             .then(res => res.json())
-            .then(data => setRelatedJewelry(data.map(item => ({ ...item, _linkBasePath: '/jewelry' }))))
-            .catch(err => console.error('Error fetching related jewelry:', err));
+            .then(data => {
+                if (!cancelled) setRelated({ filter, items: data.map(item => ({ ...item, _linkBasePath: '/jewelry' })) });
+            })
+            .catch(err => {
+                console.error('Error fetching related jewelry:', err);
+                if (!cancelled) setRelated({ filter, items: [] });
+            });
+        return () => { cancelled = true; };
     }, [filter, categories]);
+
+    // True while the current category tab is still waiting for its related items
+    const relatedLoading = filter !== 'ALL' && related.filter !== filter;
+    const relatedJewelry = related.filter === filter ? related.items : [];
 
     const filteredItems = filter === 'ALL' ? items : items.filter(item => {
         // Filter by category name or gemstone_category_id
@@ -124,6 +136,7 @@ const Portfolio = ({ isHome = false }) => {
             numColumns={numColumns}
             hasMore={hasMore}
             onLoadMore={onLoadMore}
+            loading={relatedLoading}
         />
     );
 };

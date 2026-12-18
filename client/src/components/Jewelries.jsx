@@ -13,7 +13,8 @@ const Frames = ({ isHome = false }) => {
   const [filters, setFilters] = useState(['ALL']);
   const [config, setConfig] = useState({});
   const [categories, setCategories] = useState([]);
-  const [relatedGemstones, setRelatedGemstones] = useState([]);
+  // Related gemstones, tagged with the filter they belong to so a stale result is never shown
+  const [related, setRelated] = useState({ filter: 'ALL', items: [] });
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => {
@@ -54,17 +55,28 @@ const Frames = ({ isHome = false }) => {
   }, [searchParams]);
 
   useEffect(() => {
-    if (activeFilter === 'ALL' || categories.length === 0) {
-      setRelatedGemstones([]);
+    if (activeFilter === 'ALL' || categories.length === 0) return;
+    const category = categories.find(cat => cat.name.toUpperCase() === activeFilter);
+    if (!category) {
+      setRelated({ filter: activeFilter, items: [] });
       return;
     }
-    const category = categories.find(cat => cat.name.toUpperCase() === activeFilter);
-    if (!category) return;
+    let cancelled = false;
     fetch(`${API_URL}/api/gemstones/by-jewelry-category/${category.id}`)
       .then(res => res.json())
-      .then(data => setRelatedGemstones(data.map(item => ({ ...item, _linkBasePath: '/portfolio' }))))
-      .catch(err => console.error('Error fetching related gemstones:', err));
+      .then(data => {
+        if (!cancelled) setRelated({ filter: activeFilter, items: data.map(item => ({ ...item, _linkBasePath: '/portfolio' })) });
+      })
+      .catch(err => {
+        console.error('Error fetching related gemstones:', err);
+        if (!cancelled) setRelated({ filter: activeFilter, items: [] });
+      });
+    return () => { cancelled = true; };
   }, [activeFilter, categories]);
+
+  // True while the current category tab is still waiting for its related items
+  const relatedLoading = activeFilter !== 'ALL' && related.filter !== activeFilter;
+  const relatedGemstones = related.filter === activeFilter ? related.items : [];
 
   const visibleFrames = activeFilter === 'ALL'
     ? frames
@@ -120,6 +132,7 @@ const Frames = ({ isHome = false }) => {
       numColumns={numColumns}
       hasMore={hasMore}
       onLoadMore={onLoadMore}
+      loading={relatedLoading}
     />
   );
 };
