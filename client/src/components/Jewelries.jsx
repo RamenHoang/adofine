@@ -70,10 +70,11 @@ const Frames = ({ isHome = false }) => {
     ? frames
     : frames.filter(f => (f.category_name || '').toUpperCase() === activeFilter);
 
-  // Use configuration with fallback defaults
-  const sectionTitle = config.JEWELRY_SECTION_TITLE || 'LOẠI TRANG SỨC';
-  const sectionDesc = config.JEWELRY_SECTION_DESC || 'Các mẫu thiết kế độc đáo và sang trọng';
-  const sectionBg = config.JEWELRY_SECTION_BG || 'https://placehold.co/1920x1080/111/FFF?text=Jewelry+BG';
+  // Defaults apply only once settings have loaded, so they don't flash on first paint
+  const configLoaded = Object.keys(config).length > 0;
+  const sectionTitle = configLoaded ? (config.JEWELRY_SECTION_TITLE || 'LOẠI TRANG SỨC') : '';
+  const sectionDesc = configLoaded ? (config.JEWELRY_SECTION_DESC || 'Các mẫu thiết kế độc đáo và sang trọng') : '';
+  const sectionBg = configLoaded ? (config.JEWELRY_SECTION_BG || 'https://placehold.co/1920x1080/111/FFF?text=Jewelry+BG') : '';
   const numColumns = parseInt(config.JEWELRY_GRID_COLUMNS) || 4;
 
   const homeMaxItems = parseInt(config.JEWELRY_HOME_MAX_ITEMS) || 0;
@@ -81,7 +82,7 @@ const Frames = ({ isHome = false }) => {
   // ALL tab: random mix of jewelry + gemstones from the server
   // (home: up to homeMaxItems; own page: PAGE_SIZE per scroll)
   const mixed = useMixedItems({
-    ready: !isHome || Object.keys(config).length > 0,
+    ready: !isHome || configLoaded,
     limit: homeMaxItems,
     paginated: !isHome,
     pageSize: PAGE_SIZE

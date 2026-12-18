@@ -53,6 +53,7 @@ const Hero = () => {
   const [slides, setSlides] = useState([]);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [heroSettings, setHeroSettings] = useState({});
+  const [slidesLoaded, setSlidesLoaded] = useState(false);
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -123,12 +124,20 @@ const Hero = () => {
         if (res.ok) {
           const data = await res.json();
           if (data.length > 0) {
+            // Preload the first slide image so it doesn't pop in (max 3s wait)
+            await new Promise(resolve => {
+              const img = new Image();
+              img.onload = img.onerror = resolve;
+              img.src = data[0].image_url;
+              setTimeout(resolve, 3000);
+            });
             setSlides(data);
           }
         }
       } catch (error) {
         console.error('Error fetching hero slides:', error);
       } finally {
+        setSlidesLoaded(true);
         hideLoading();
       }
     };
@@ -152,9 +161,9 @@ const Hero = () => {
     setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
   };
 
-  // Default Fallback content if no slides
+  // Fallback content if no slides are configured (shown only after loading finishes)
   const defaultSlide = {
-    image_url: 'https://placehold.co/1920x1080/222/FFF?text=Hero+Image',
+    image_url: '',
     title: t('hero.subtitle'),
     subtitle: t('hero.welcome'),
     link: '',
@@ -179,6 +188,9 @@ const Hero = () => {
   };
 
 
+
+  // Until slides are fetched, show the skeleton instead of fallback content
+  if (!slidesLoaded) return <HeroSkeleton />;
 
   return (
     <div className="hero" id="home">
@@ -225,7 +237,7 @@ const Hero = () => {
       <style>{`
         .hero {
           height: 100vh;
-          background: url('${activeSlide.image_url}') center/cover no-repeat;
+          background: ${activeSlide.image_url ? `url('${activeSlide.image_url}') center/cover no-repeat` : '#111'};
           display: flex;
           align-items: center;
           justify-content: center;

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Button from './Button';
 
@@ -30,6 +30,26 @@ const PortfolioGrid = ({
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
   }, [hasMore, onLoadMore, items.length]);
+
+  // Smooth tab switch: hold the grid's previous height briefly so the page doesn't
+  // collapse and jump while the new tab's items (and their images) arrive.
+  const gridRef = useRef(null);
+  const lastHeight = useRef(0);
+  const prevFilter = useRef(activeFilter);
+  const releaseTimer = useRef(null);
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    if (prevFilter.current !== activeFilter) {
+      prevFilter.current = activeFilter;
+      grid.style.minHeight = `${lastHeight.current}px`;
+      clearTimeout(releaseTimer.current);
+      releaseTimer.current = setTimeout(() => { grid.style.minHeight = '0px'; }, 700);
+      return;
+    }
+    lastHeight.current = grid.offsetHeight;
+  });
+  useEffect(() => () => clearTimeout(releaseTimer.current), []);
 
   // Distribute items into columns vertically
   const distributeIntoColumns = (items, numColumns) => {
@@ -70,14 +90,23 @@ const PortfolioGrid = ({
         )}
 
         {/* Gallery Grid */}
-        <div className="grid">
+        <div className="grid" ref={gridRef}>
           {columnsToDisplay.map((column, colIndex) => (
             <div key={colIndex} className="column" style={{ '--col-width': `${columnWidth}%` }}>
-              {column.map(item => (
-                <div key={`${item._linkBasePath || linkBasePath}-${item.id}`} className="grid-item">
+              {column.map((item, rowIndex) => (
+                <div
+                  key={`${activeFilter}-${item._linkBasePath || linkBasePath}-${item.id}`}
+                  className="grid-item"
+                  style={{ '--stagger': (rowIndex * numColumns + colIndex) % 9 }}
+                >
                   <Link to={`${item._linkBasePath || linkBasePath}/${item.id}`} className="frame-link">
                     <div className="frame">
-                      <img src={item.image} alt={item.title} />
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        onLoad={e => e.currentTarget.classList.add('loaded')}
+                        onError={e => e.currentTarget.classList.add('loaded')}
+                      />
                       <div className="overlay">
                         {/* <div className="icons"> */}
                         {/* <span className="icon-btn">🔗</span> */}
@@ -164,6 +193,7 @@ const PortfolioGrid = ({
           display: flex;
           gap: 30px;
           justify-content: center;
+          transition: min-height 0.5s ease;
         }
         .column {
           flex: 1;
@@ -176,6 +206,12 @@ const PortfolioGrid = ({
         }
         .grid-item {
           width: 100%;
+          animation: gridItemIn 0.5s ease both;
+          animation-delay: calc(var(--stagger, 0) * 50ms);
+        }
+        @keyframes gridItemIn {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: none; }
         }
         .frame-link {
           display: block;
@@ -198,6 +234,11 @@ const PortfolioGrid = ({
           width: 100%;
           height: auto;
           display: block;
+          opacity: 0;
+          transition: opacity 0.4s ease;
+        }
+        .frame img.loaded {
+          opacity: 1;
         }
         .frame:hover .overlay {
           opacity: 1;

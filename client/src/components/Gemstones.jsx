@@ -72,10 +72,11 @@ const Portfolio = ({ isHome = false }) => {
         return item.category && item.category.toUpperCase() === filter;
     });
 
-    // Defaults
-    const sectionTitle = config.GEM_SECTION_TITLE || 'CÁC LOẠI ĐÁ';
-    const sectionDesc = config.GEM_SECTION_DESC || 'Khám phá vẻ đẹp vĩnh cửu của những viên đá quý thiên nhiên';
-    const sectionBg = config.GEM_SECTION_BG || 'https://placehold.co/1920x1080/111/FFF?text=Parallax+BG';
+    // Defaults apply only once settings have loaded, so they don't flash on first paint
+    const configLoaded = Object.keys(config).length > 0;
+    const sectionTitle = configLoaded ? (config.GEM_SECTION_TITLE || 'CÁC LOẠI ĐÁ') : '';
+    const sectionDesc = configLoaded ? (config.GEM_SECTION_DESC || 'Khám phá vẻ đẹp vĩnh cửu của những viên đá quý thiên nhiên') : '';
+    const sectionBg = configLoaded ? (config.GEM_SECTION_BG || 'https://placehold.co/1920x1080/111/FFF?text=Parallax+BG') : '';
     const numColumns = parseInt(config.GEM_GRID_COLUMNS) || 4;
 
     const filters = ['ALL', ...categories.map(cat => cat.name)];
@@ -85,7 +86,7 @@ const Portfolio = ({ isHome = false }) => {
     // ALL tab: random mix of gemstones + jewelry from the server
     // (home: up to homeMaxItems; own page: PAGE_SIZE per scroll)
     const mixed = useMixedItems({
-        ready: !isHome || Object.keys(config).length > 0,
+        ready: !isHome || configLoaded,
         limit: homeMaxItems,
         paginated: !isHome,
         pageSize: PAGE_SIZE
